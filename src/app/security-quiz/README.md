@@ -63,8 +63,10 @@ Dependencies added: `zod` (4.4.3, the version already in the lockfile) and `serv
 ## Kill switch
 
 `src/middleware.ts` gates `/security-quiz` and `/api/quiz`, the same way as the Audit Hub.
-They're on in `next dev`. A production build returns 404 unless it was **built** with
-`SECURITY_QUIZ_ENABLED=true`.
+They're on in `next dev`. A production build returns 404 unless the **server's runtime**
+`.env` has `SECURITY_QUIZ_ENABLED=true`. The middleware reads it at request time, like
+`AUDIT_ENABLED`, so the value in `.env.staging`/`.env.production` at build time doesn't
+switch it on. It's live on staging (2026-11-26).
 
 ## Running locally
 
@@ -79,7 +81,7 @@ They're on in `next dev`. A production build returns 404 unless it was **built**
 ## Before go-live
 
 - [ ] Apply the schema bundle to production.
-- [ ] Build production with `SECURITY_QUIZ_ENABLED=true`.
+- [ ] Add `SECURITY_QUIZ_ENABLED=true` to production's server `.env` (`~/public_html/intranet/.env`).
 - [ ] Add the link to the intranet in the CMS (a custom link to `/security-quiz`).
 - [ ] **Question content review** (standalone README §10): IT or compliance should check
   the 30 choice questions. Device, network and software questions have no `policyRef` yet.
