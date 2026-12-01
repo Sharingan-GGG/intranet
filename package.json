@@ -33,6 +33,7 @@
     "test:int": "cross-env NODE_OPTIONS=--no-deprecation vitest run --config ./vitest.config.mts"
   },
   "dependencies": {
+    "@base-ui/react": "1.9.0",
     "@payloadcms/admin-bar": "3.85.2",
     "@payloadcms/db-postgres": "3.85.2",
     "@payloadcms/db-sqlite": "3.85.2",
@@ -67,6 +68,7 @@
     "next-auth": "5.0.0-beta.31",
     "next-sitemap": "^4.2.3",
     "next-themes": "^0.4.6",
+    "papaparse": "5.7.1",
     "payload": "3.85.2",
     "payload-authjs": "^0.10.2",
     "prism-react-renderer": "^2.3.1",
@@ -93,6 +95,7 @@
     "@types/better-sqlite3": "^7.6.13",
     "@types/escape-html": "^1.0.2",
     "@types/node": "22.19.9",
+    "@types/papaparse": "^5.5.2",
     "@types/pg": "^8.23.1",
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",

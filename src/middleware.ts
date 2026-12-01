@@ -76,6 +76,17 @@ const securityQuizEnabled =
   process.env.NODE_ENV !== 'production' || process.env.SECURITY_QUIZ_ENABLED === 'true'
 
 /**
+ * The Signature Generator (app/signature-generator), gated the same way: on in
+ * `next dev`, 404 in a production build unless the server's runtime env has
+ * SIGNATURE_GENERATOR_ENABLED=true. It has no API routes: every write is a
+ * server action, which POSTs to the page URL and so is already under the prefix.
+ */
+const SIGNATURE_GENERATOR_PREFIXES = ['/signature-generator']
+
+const signatureGeneratorEnabled =
+  process.env.NODE_ENV !== 'production' || process.env.SIGNATURE_GENERATOR_ENABLED === 'true'
+
+/**
  * Cookies that are dead weight but never expire on their own, and so accumulate in a
  * long-lived browser profile until the Cookie header outgrows the edge's header buffer and
  * every request to the site is rejected with a 400 before it ever reaches this app.
@@ -221,7 +232,8 @@ export default async function middleware(req: NextRequest) {
   const disabledModule =
     (!preDepartureEnabled && PRE_DEPARTURE_PREFIXES.some((p) => pathname.startsWith(p))) ||
     (!auditEnabled && AUDIT_PREFIXES.some((p) => pathname.startsWith(p))) ||
-    (!securityQuizEnabled && SECURITY_QUIZ_PREFIXES.some((p) => pathname.startsWith(p)))
+    (!securityQuizEnabled && SECURITY_QUIZ_PREFIXES.some((p) => pathname.startsWith(p))) ||
+    (!signatureGeneratorEnabled && SIGNATURE_GENERATOR_PREFIXES.some((p) => pathname.startsWith(p)))
 
   if (disabledModule) {
     if (pathname.startsWith('/api/')) {
