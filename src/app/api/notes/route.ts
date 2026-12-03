@@ -87,12 +87,25 @@ export async function DELETE(req: NextRequest) {
       { status: 400 }
     )
 
-  const { error } = await supabase
+  // `user` may delete only notes they wrote; admins may delete any. The UI hides the
+  // button on other people's notes, but that is not enforcement — check here too.
+  // Note_By is written by POST above, so it is compared the same way.
+  let query = supabase
     .from("PNR_Note")
     .delete()
     .eq("PNR", pnr.toUpperCase())
     .eq("Created_at", createdAt)
+  if (profile.role === "user") {
+    query = query.eq("Note_By", profile.full_name ?? profile.email)
+  }
+
+  const { data, error } = await query.select("PNR")
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (!data?.length)
+    return NextResponse.json(
+      { error: "Note not found, or you can only delete your own notes" },
+      { status: 403 }
+    )
   return NextResponse.json({ ok: true })
 }
