@@ -120,4 +120,3 @@ export interface SignatureData {
   photo: string | null;
 }
 
-export type UpdateFn = <K extends keyof SignatureData>(key: K, value: SignatureData[K]) => void;

@@ -16,13 +16,13 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
   );
 
   const cards = [
-    { label: "Active staff", value: counts.staff, href: "/signature-generator/admin/staff", icon: UsersIcon },
+    { label: "Active users", value: counts.staff, href: "/signature-generator/admin/users", icon: UsersIcon },
     { label: "Brands", value: counts.brands, href: "/signature-generator/admin/brands", icon: PaletteIcon },
   ];
 
   return (
     <>
-      <PageHeader title="Dashboard" description="An overview of staff and brands." />
+      <PageHeader title="Dashboard" description="An overview of users and brands." />
       {error === "owner-only" && (
         <Alert>
           <TriangleAlertIcon />

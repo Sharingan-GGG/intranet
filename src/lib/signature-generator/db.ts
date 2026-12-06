@@ -22,18 +22,28 @@ export type StaffRow = {
   id: string;
   /** The Intranet user (public.users.id = sign-in id as text). Null until they first open the generator. */
   user_id: string | null;
-  brand_id: string;
+  /** Legacy: the brand they last saved with. Brands are now picked in the browser. */
+  brand_id: string | null;
   first_name: string;
   last_name: string;
   /** Their sign-in email, in lowercase. The signature shows the brand alias instead. */
   email: string;
   job_title: string;
   department: string;
+  /** Workspace work phone (mobile if there's none). */
   phone: string;
+  /** Workspace custom attribute Employee_Information.Second_Phone. */
   direct_line: string;
+  /** Employee_Information.Working_Hours, without the "Hours:" prefix. Blank = the brand's hours. */
   hours: string;
+  /** Employee_Information.Photo (https only). */
   photo_url: string;
+  /** Google Workspace OU, e.g. "/Consultants". */
+  org_unit_path: string;
+  /** false = suspended in or removed from Workspace. */
   active: boolean;
+  /** Last copied from Workspace. Null = never synced. */
+  synced_at: string | null;
 };
 
 export type AuditRow = {
@@ -54,16 +64,23 @@ export function toBrand(row: BrandRow): Brand {
   return { ...row.config, id: row.id, name: row.name };
 }
 
-/** Turns a staff row (database names) into the generator's form data (app names). */
-export function staffToData(s: StaffRow, brand: Brand | undefined): SignatureData {
+/**
+ * A staff row (Workspace details) drawn for one brand. The phones depend on the brand:
+ *   - "labelled" brands: D: = their phone, P: = the brand's main number
+ *   - "combined" brands: their phone | their second phone
+ */
+export type Person = Pick<StaffRow, "email" | "first_name" | "last_name" | "job_title" | "phone" | "direct_line" | "hours" | "photo_url">;
+
+export function staffToData(s: Person, brand: Brand): SignatureData {
+  const labelled = brand.layout.phoneMode === "labelled";
   return {
-    brandId: s.brand_id,
+    brandId: brand.id,
     fName: s.first_name,
     lName: s.last_name,
     title: s.job_title,
     email: signatureEmail(s.email, brand),
-    phone: s.phone,
-    directLine: s.direct_line,
+    phone: labelled ? brand.mainPhone ?? "" : s.phone,
+    directLine: labelled ? s.phone : s.direct_line,
     hours: s.hours,
     photo: s.photo_url || null,
   };

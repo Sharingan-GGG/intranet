@@ -1,20 +1,32 @@
 import 'server-only'
 import { toBrand, type BrandRow, type StaffRow } from './db'
 import { query } from './pg'
+import { syncOneFromWorkspace } from './workspace'
 
 /**
  * Everything the generator needs for the signed-in person:
  *   - every brand (in drop-down order), and
- *   - their own saved staff row, or null if they haven't saved one yet.
+ *   - their staff row, refreshed live from Google Workspace on every visit.
  *
- * staff_for_user() finds the row linked to their intranet user (staff.user_id). The first
- * time, it links the row an admin created for their email, so imported details show up
- * straight away. The id and email come from the session, never from the browser.
+ * If Workspace can't be reached, the stored row is used and `stale` is true.
+ * The email comes from the session, never from the browser.
  */
-export async function loadGeneratorData(user: { id: string; email: string }) {
-  const [brandRows, mine] = await Promise.all([
+export async function loadGeneratorData(user: { email: string }) {
+  const [brandRows, live] = await Promise.all([
     query<BrandRow>('select * from email_signature.brands order by sort_order, name'),
-    query<StaffRow>('select * from email_signature.staff_for_user($1, $2)', [user.id, user.email]),
+    syncOneFromWorkspace(user.email).then(
+      (row) => ({ row, stale: false }),
+      (e) => {
+        console.error('Signature generator: Workspace lookup failed, using the stored row:', e)
+        return { row: null, stale: true }
+      },
+    ),
   ])
-  return { brands: brandRows.map(toBrand), me: mine[0] ?? null }
+
+  let me: StaffRow | null = live.row
+  if (!me) {
+    const rows = await query<StaffRow>('select * from email_signature.staff where email = $1', [user.email])
+    me = rows[0] ?? null
+  }
+  return { brands: brandRows.map(toBrand), me, stale: live.stale }
 }

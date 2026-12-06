@@ -8,7 +8,7 @@ const TOKEN_URL = 'https://oauth2.googleapis.com/token'
 // `sub` claim naming a real Workspace super-admin to impersonate — a plain service-account
 // token (as used for Sheets in google-sheets.ts) gets a 403. Hence a separate token/scope
 // from that file rather than sharing its getAccessToken().
-async function getAdminAccessToken(): Promise<string> {
+export async function getAdminAccessToken(): Promise<string> {
   const email = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL
   const rawKey = process.env.GOOGLE_PRIVATE_KEY
   const subject = process.env.GOOGLE_WORKSPACE_ADMIN_EMAIL

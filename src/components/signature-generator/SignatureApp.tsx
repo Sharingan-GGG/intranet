@@ -2,19 +2,16 @@
 
 /*
  * THE SIGNATURE BUILDER, for the signed-in person (app/signature-generator/page.tsx).
- * It starts from their saved details, and "Save my details" stores changes in their own
- * staff row (src/lib/accountActions.ts). Brands, including each brand's webinar banner,
- * come from the database and are managed in /signature-generator/admin/brands.
+ * Their details come from their Google Workspace profile and are read-only; only the brand
+ * can be picked, and the browser remembers the last pick. Brands, including each brand's
+ * webinar banner, come from the database and are managed in /signature-generator/admin/brands.
  */
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeftIcon, CheckIcon, PenLineIcon, SaveIcon, SettingsIcon } from "lucide-react";
-import { toast } from "sonner";
-import { Button, buttonVariants } from "@/components/signature-generator/ui/button";
-import { Spinner } from "@/components/signature-generator/ui/spinner";
-import { saveMyDetails } from "@/lib/signature-generator/accountActions";
-import { signatureEmail } from "@/lib/signature-generator/email";
-import type { Brand, SignatureData, UpdateFn } from "@/lib/signature-generator/types";
+import { ArrowLeftIcon, InfoIcon, SettingsIcon } from "lucide-react";
+import { buttonVariants } from "@/components/signature-generator/ui/button";
+import { staffToData, type Person } from "@/lib/signature-generator/db";
+import type { Brand } from "@/lib/signature-generator/types";
 import SignatureForm from "@/components/signature-generator/SignatureForm";
 import SignatureTemplate from "@/components/signature-generator/SignatureTemplate";
 import ExportButton from "@/components/signature-generator/ExportButton";
@@ -22,90 +19,90 @@ import InstructionPanel from "@/components/signature-generator/InstructionPanel"
 
 type Props = {
   brands: Brand[];
-  /** Their saved details, or a blank form on the first visit. null only when there are no brands. */
-  initialData: SignatureData | null;
+  /** Their Workspace details. */
+  person: Person;
   /** The email they signed in with. */
   loginEmail: string;
-  /** True once they've saved at least once. */
-  hasSaved: boolean;
+  /** A warning to show above the form (Workspace unreachable, profile not found). */
+  notice: string | null;
   /** Shows a link to the admin portal. */
   isAdmin: boolean;
+  /** Set when an admin is looking at someone else's signature (/signature-generator/<name>). */
+  viewing?: { name: string };
 };
 
-export default function SignatureApp({ brands, initialData, loginEmail, hasSaved, isAdmin }: Props) {
-  const [data, setData] = useState<SignatureData | null>(initialData);
-  // What's stored in the database, to tell whether there are unsaved changes
-  const [savedJson, setSavedJson] = useState(() => (hasSaved ? JSON.stringify(initialData) : ""));
-  const [saving, startSaving] = useTransition();
+const BRAND_KEY = "signature-generator:brand"; // per-browser convenience only
+
+export default function SignatureApp({ brands, person, loginEmail, notice, isAdmin, viewing }: Props) {
+  const [brandId, setBrandId] = useState(brands[0]?.id ?? "");
   const signatureRef = useRef<HTMLDivElement>(null);
-  const update: UpdateFn = (key, value) => setData((prev) => (prev ? { ...prev, [key]: value } : prev));
 
-  // Falls back to the first brand if the chosen one was removed by an admin.
-  const brand = brands.find((b) => b.id === data?.brandId) ?? brands[0];
+  // Restore the last brand picked in this browser (after mount, so server and client HTML match)
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(BRAND_KEY);
+      if (saved && brands.some((b) => b.id === saved)) setBrandId(saved);
+    } catch {}
+  }, [brands]);
 
-  if (!brand || !data) {
+  function pickBrand(id: string) {
+    setBrandId(id);
+    try { localStorage.setItem(BRAND_KEY, id); } catch {}
+  }
+
+  // Falls back to the first brand if the remembered one was removed by an admin.
+  const brand = brands.find((b) => b.id === brandId) ?? brands[0];
+  if (!brand) {
     return <main className="p-8 text-muted-foreground">No brands are set up yet. Please check back soon.</main>;
   }
-
-  // The email always follows the brand: name from the sign-in + the brand's alias domain
-  const shown: SignatureData = { ...data, brandId: brand.id, email: signatureEmail(loginEmail, brand) };
-  const unsaved = JSON.stringify(shown) !== savedJson;
-
-  function save() {
-    startSaving(async () => {
-      const result = await saveMyDetails(shown);
-      if (result.ok) {
-        setSavedJson(JSON.stringify(shown));
-        toast.success(result.message);
-      } else {
-        toast.error(result.message);
-      }
-    });
-  }
+  const data = staffToData(person, brand);
 
   return (
     <main className="min-h-screen bg-muted/40 lg:grid lg:grid-cols-[460px_minmax(0,1fr)]">
-      {/* Left: form */}
+      {/* Left: details */}
       <aside className="border-b bg-background lg:flex lg:h-screen lg:flex-col lg:border-r lg:border-b-0">
         <div className="flex flex-col gap-8 p-6 sm:p-8 lg:flex-1 lg:overflow-y-auto">
           <header className="flex flex-col gap-4">
             <div className="flex items-start gap-3">
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-                <PenLineIcon className="size-5" />
-              </div>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/ctg-icon.png" alt="Complex Travel Group" className="size-10 shrink-0 rounded-xl" />
               <div className="flex min-w-0 flex-col gap-0.5">
-                <h1 className="text-xl font-semibold tracking-tight">Your email signature</h1>
+                <h1 className="text-xl font-semibold tracking-tight">
+                  {viewing ? `${viewing.name}'s email signature` : "Your email signature"}
+                </h1>
                 <p className="text-sm text-muted-foreground">
-                  {hasSaved ? "Your saved details are filled in." : "Fill in your details and save them for next time."}
+                  {viewing ? "Admin view. Their details come from their Google profile." : "Your details come from your Google profile."}
                 </p>
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-              <span className="mr-auto truncate" title={loginEmail}>Signed in as {loginEmail}</span>
-              {isAdmin && (
+              <span className="mr-auto truncate" title={loginEmail}>{viewing ? loginEmail : `Signed in as ${loginEmail}`}</span>
+              {viewing ? (
+                <Link href="/signature-generator/admin/users" className={buttonVariants({ variant: "ghost", size: "sm" })}>
+                  <ArrowLeftIcon data-icon="inline-start" />
+                  Back to users
+                </Link>
+              ) : isAdmin && (
                 <Link href="/signature-generator/admin" className={buttonVariants({ variant: "ghost", size: "sm" })}>
                   <SettingsIcon data-icon="inline-start" />
                   Admin
                 </Link>
               )}
-              <Link href="/" className={buttonVariants({ variant: "ghost", size: "sm" })}>
-                <ArrowLeftIcon data-icon="inline-start" />
-                Back to intranet
-              </Link>
+              {!viewing && (
+                <Link href="/" className={buttonVariants({ variant: "ghost", size: "sm" })}>
+                  <ArrowLeftIcon data-icon="inline-start" />
+                  Back to intranet
+                </Link>
+              )}
             </div>
+            {notice && (
+              <p className="flex items-start gap-2 rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
+                <InfoIcon className="mt-0.5 size-4 shrink-0" />
+                {notice}
+              </p>
+            )}
           </header>
-          <SignatureForm data={shown} brands={brands} brand={brand} onChange={update} loginEmail={loginEmail} />
-        </div>
-
-        {/* Save bar: always visible at the bottom of the form */}
-        <div className="flex items-center gap-3 border-t bg-background px-6 py-4 sm:px-8">
-          <Button onClick={save} disabled={saving || !unsaved}>
-            {saving ? <Spinner data-icon="inline-start" /> : unsaved ? <SaveIcon data-icon="inline-start" /> : <CheckIcon data-icon="inline-start" />}
-            {saving ? "Saving..." : unsaved ? "Save my details" : "Saved"}
-          </Button>
-          <span className="text-sm text-muted-foreground">
-            {unsaved ? "You have unsaved changes." : "Everything is saved."}
-          </span>
+          <SignatureForm data={data} brands={brands} brand={brand} onBrandChange={pickBrand} loginEmail={loginEmail} />
         </div>
       </aside>
 
@@ -122,11 +119,11 @@ export default function SignatureApp({ brands, initialData, loginEmail, hasSaved
           <div className="overflow-x-auto bg-white p-4 sm:p-6">
             {/* Same width as the signature, so it sits centred */}
             <div className="mx-auto w-full" style={{ maxWidth: brand.layout.container.maxWidth }}>
-              <SignatureTemplate ref={signatureRef} data={shown} brand={brand} />
+              <SignatureTemplate ref={signatureRef} data={data} brand={brand} />
             </div>
           </div>
         </div>
-        <ExportButton targetRef={signatureRef} data={shown} brand={brand} />
+        <ExportButton targetRef={signatureRef} data={data} brand={brand} />
         <InstructionPanel />
       </section>
     </main>

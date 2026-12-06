@@ -7,7 +7,7 @@ const SECTIONS = [
     steps: [
       "Job title: as shown in your Google profile or employment contract.",
       "Direct phone: ask IT or check your phone system profile.",
-      "Photo link: ask IT for the link to your staff photo on the company website.",
+      "Photo: comes from your Google account profile photo. To change it, update your Google profile photo (or ask IT).",
     ],
   },
   {

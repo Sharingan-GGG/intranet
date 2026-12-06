@@ -64,6 +64,18 @@ create table if not exists email_signature.staff (
 
 create index if not exists staff_brand_idx on email_signature.staff (brand_id);
 
+-- 2026-12-02: people are synced from Google Workspace (src/lib/signature-generator/workspace.ts).
+-- Additive, so a build from before the sync keeps working against the same table.
+--   brand_id      nullable: synced people have no brand; it's picked in the browser now
+--   org_unit_path the Workspace OU, e.g. '/Consultants'
+--   synced_at     last copied from Workspace (null = never)
+-- Columns reused for Workspace values: phone = work phone (else mobile),
+-- direct_line = Employee_Information.Second_Phone, hours = Working_Hours, photo_url = Photo,
+-- active = not suspended and still in Workspace.
+alter table email_signature.staff alter column brand_id drop not null;
+alter table email_signature.staff add column if not exists org_unit_path text not null default '';
+alter table email_signature.staff add column if not exists synced_at timestamptz;
+
 
 -- -----------------------------------------------------------------------------
 -- 5. audit_log: one row per change (admin portal changes and people saving their details).

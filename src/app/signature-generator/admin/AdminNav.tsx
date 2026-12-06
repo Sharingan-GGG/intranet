@@ -9,7 +9,7 @@ import { cn } from "@/utilities/ui";
 
 const NAV = [
   { href: "/signature-generator/admin", label: "Dashboard", icon: LayoutDashboardIcon },
-  { href: "/signature-generator/admin/staff", label: "Staff", icon: UsersIcon },
+  { href: "/signature-generator/admin/users", label: "Users", icon: UsersIcon },
   { href: "/signature-generator/admin/brands", label: "Brands", icon: PaletteIcon }, // look, email domain and webinar banner per brand
   { href: "/signature-generator/admin/log", label: "Activity log", icon: HistoryIcon },
 ];

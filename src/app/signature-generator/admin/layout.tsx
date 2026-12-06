@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeftIcon, PenLineIcon } from "lucide-react";
+import { ArrowLeftIcon } from "lucide-react";
 import { Badge } from "@/components/signature-generator/ui/badge";
 import { buttonVariants } from "@/components/signature-generator/ui/button";
 import { Separator } from "@/components/signature-generator/ui/separator";
@@ -23,9 +23,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <aside className="flex flex-col gap-4 border-b bg-sidebar p-4 lg:sticky lg:top-0 lg:h-screen lg:border-r lg:border-b-0">
         <div className="flex items-center justify-between gap-2.5 px-2 py-1">
           <div className="flex items-center gap-2.5">
-            <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              <PenLineIcon className="size-4" />
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/ctg-icon.png" alt="Complex Travel Group" className="size-8 rounded-lg" />
             <div className="leading-tight">
               <p className="text-sm font-semibold">Signatures</p>
               <p className="text-xs text-muted-foreground">Admin portal</p>

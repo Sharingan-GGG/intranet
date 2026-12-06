@@ -1,23 +1,21 @@
 import { redirect } from "next/navigation";
 import SignatureApp from "@/components/signature-generator/SignatureApp";
 import { getAdmin, getCurrentUser } from "@/lib/signature-generator/auth";
-import { initialSignatureData } from "@/lib/signature-generator/brands";
-import { staffToData } from "@/lib/signature-generator/db";
-import { signatureEmail } from "@/lib/signature-generator/email";
+import type { Person } from "@/lib/signature-generator/db";
 import { loadGeneratorData } from "@/lib/signature-generator/generatorData";
 
-// Built on every visit: it shows the signed-in person's own saved details
+// Built on every visit: it shows the signed-in person's live Workspace details
 export const dynamic = "force-dynamic";
 
 /**
- * The generator. Signed-in people land here with their saved details already filled in.
- * First visit (nothing saved yet): the form starts empty, with their name from the intranet.
+ * The generator. Every detail comes from the signed-in person's Google Workspace profile and
+ * is read-only here; only the brand can be picked. Fixes are made in Google Admin.
  */
 export default async function Home() {
   const user = await getCurrentUser();
   if (!user) redirect("/login"); // the middleware normally catches this first
 
-  const [{ brands, me }, admin] = await Promise.all([loadGeneratorData(user), getAdmin()]);
+  const [{ brands, me, stale }, admin] = await Promise.all([loadGeneratorData(user), getAdmin()]);
 
   if (me && !me.active) {
     return (
@@ -27,23 +25,16 @@ export default async function Home() {
     );
   }
 
-  const fallbackBrand = brands[0];
-  let initialData = null;
-  if (me) {
-    initialData = staffToData(me, brands.find((b) => b.id === me.brand_id) ?? fallbackBrand);
-  } else if (fallbackBrand) {
-    // The intranet keeps one full name (synced from Google); split it as a starting point
-    const [first = "", ...rest] = user.name.split(/\s+/).filter(Boolean);
-    initialData = {
-      ...initialSignatureData(fallbackBrand.id),
-      fName: first,
-      lName: rest.join(" "),
-      email: signatureEmail(user.email, fallbackBrand),
-    };
-  }
+  // Not in Workspace and never synced: start from the intranet name
+  const [first = "", ...rest] = user.name.split(/\s+/).filter(Boolean);
+  const person: Person = me ?? {
+    email: user.email, first_name: first, last_name: rest.join(" "),
+    job_title: "", phone: "", direct_line: "", hours: "", photo_url: "",
+  };
 
   return (
-    <SignatureApp brands={brands} initialData={initialData} loginEmail={user.email}
-      hasSaved={Boolean(me)} isAdmin={admin.ok} />
+    <SignatureApp brands={brands} person={person} loginEmail={user.email}
+      notice={stale ? "Couldn't reach Google Workspace, so these are the last synced details." : !me ? "Your Google profile wasn't found." : null}
+      isAdmin={admin.ok} />
   );
 }

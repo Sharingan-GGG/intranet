@@ -26,7 +26,11 @@ schema.sql      CREATE SCHEMA + schema grants
 tables.sql      admins, brands, staff (FK → public.users), audit_log; owner, RLS, grants
 functions.sql   staff_for_user, save_staff_for_user; drops the token-based functions
 seed.sql        the 9 starting brands and the first owner (ON CONFLICT DO NOTHING)
+2026-12-02-workspace-sync.sql   one-off: brand_id nullable, org_unit_path, synced_at (also in tables.sql)
 ```
+
+`save_staff_for_user` is no longer called by the code (people don't save any more). It stays
+until every environment runs the Workspace-sync build, then can be dropped.
 
 ## Applying
 
@@ -44,4 +48,4 @@ cat $D/schema.sql $D/tables.sql $D/functions.sql $D/seed.sql > /tmp/email-signat
 
 | Environment | State |
 |---|---|
-| Staging (`mckqcwpnaouqrfnoxils`) | Applied 2026-12-01 (in one transaction) on top of the standalone install. `payload_app` owns the 4 tables and 2 functions; 0 policies; 9 brands and the `ben@` owner kept. Read and `staff_for_user` verified as `payload_app`. |
+| Staging (`mckqcwpnaouqrfnoxils`) | Applied 2026-12-01 (in one transaction) on top of the standalone install. `payload_app` owns the 4 tables and 2 functions; 0 policies; 9 brands and the `ben@` owner kept. Read and `staff_for_user` verified as `payload_app`. `2026-12-02-workspace-sync.sql` applied 2026-12-02 as `payload_app` (table owner, so no `postgres` needed). |
