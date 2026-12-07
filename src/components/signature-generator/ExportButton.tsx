@@ -26,17 +26,33 @@ function getProblems(data: SignatureData, brand: Brand): string[] {
   return problems;
 }
 
-/** Fallback for browsers without the async Clipboard API: select the signature and copy it. */
-function copyBySelection(node: HTMLElement): boolean {
+/**
+ * Two empty lines put before the signature when it is copied (not shown in the preview).
+ * <div><br></div> is how Gmail stores a blank line in its signature box.
+ */
+const LEADING_BLANK_LINES_HTML = "<div><br></div><div><br></div>";
+const LEADING_BLANK_LINES_TEXT = "\n\n";
+
+/** Fallback for browsers without the async Clipboard API: select the HTML in an off-screen copy and copy it. */
+function copyBySelection(html: string): boolean {
   const selection = window.getSelection();
   if (!selection) return false;
-  const range = document.createRange();
-  range.selectNodeContents(node);
-  selection.removeAllRanges();
-  selection.addRange(range);
-  const ok = document.execCommand("copy");
-  selection.removeAllRanges();
-  return ok;
+  const temp = document.createElement("div");
+  temp.innerHTML = html;
+  temp.style.position = "fixed";
+  temp.style.left = "-9999px";
+  temp.style.top = "0";
+  document.body.appendChild(temp);
+  try {
+    const range = document.createRange();
+    range.selectNodeContents(temp);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    return document.execCommand("copy");
+  } finally {
+    selection.removeAllRanges();
+    temp.remove();
+  }
 }
 
 export default function ExportButton({ targetRef, data, brand }: Props) {
@@ -60,8 +76,8 @@ export default function ExportButton({ targetRef, data, brand }: Props) {
   const copySignature = async () => {
     const node = targetRef.current;
     if (!node) return;
-    const html = node.innerHTML;
-    const text = node.innerText;
+    const html = LEADING_BLANK_LINES_HTML + node.innerHTML;
+    const text = LEADING_BLANK_LINES_TEXT + node.innerText;
 
     try {
       if (navigator.clipboard && typeof ClipboardItem !== "undefined") {
@@ -71,13 +87,13 @@ export default function ExportButton({ targetRef, data, brand }: Props) {
             "text/plain": new Blob([text], { type: "text/plain" }),
           }),
         ]);
-      } else if (!copyBySelection(node)) {
+      } else if (!copyBySelection(html)) {
         throw new Error("Copy was blocked by the browser.");
       }
       done("signature");
     } catch {
       // Some browsers refuse ClipboardItem; try the selection method before giving up.
-      if (copyBySelection(node)) done("signature");
+      if (copyBySelection(html)) done("signature");
       else toast.error("Couldn't copy. Select the signature preview and press Ctrl+C instead.");
     }
   };
@@ -87,7 +103,7 @@ export default function ExportButton({ targetRef, data, brand }: Props) {
     const node = targetRef.current;
     if (!node) return;
     try {
-      await navigator.clipboard.writeText(node.innerHTML);
+      await navigator.clipboard.writeText(LEADING_BLANK_LINES_HTML + node.innerHTML);
       done("html");
     } catch {
       toast.error("Couldn't copy the HTML code. Please try again.");
